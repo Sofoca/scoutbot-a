@@ -1,0 +1,12 @@
+{
+ "weeks": {
+  "2026-W49": {
+   "130cb2ac47e76aa225812c5f4f72ebfcb5390891dd29e6d50cc133a97b8bae2f": "rooms_min",
+   "36ec02ccdd4aabb2f5a0a61240e361cd79bfc62485f0312bd2cd8028f0c8dbe1": "location",
+   "9061f47bc1faa4a5ed078df437a81a127112e2288217b8a4943be72ea3dd5653": "wbs",
+   "9bcba25f48e254718800592973205941457d2e374f3f5ed366a5c2ad576d7762": "rooms_min",
+   "d2decb3ca6b692da8e009a35304172e5552acb005d2c2472f601407fba9ffb8d": "income_ratio",
+   "d467319d9cb31da90a1ae941729516c9f4a76790317dbee84a4bc96ef71814ab": "location"
+  }
+ }
+}
