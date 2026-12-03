@@ -205,7 +205,21 @@ class FlatScraper:
         return {
             "base_rent": base_rent,
             "wbs_required": self._extract_wbs_required(),
+            "description": self._extract_description(),
         }
+
+    def _extract_description(self):
+        # Free-text intro ("Wohnungsdetails"). WBM often states the WBS requirement only here,
+        # while "WBS erforderlich" says Nein. The application form below also mentions WBS,
+        # so only this block is read, never the whole page.
+        try:
+            for elem in self.driver.find_elements(By.CSS_SELECTOR, ".openimmo-detail__intro-text"):
+                text = elem.get_attribute("textContent")
+                if isinstance(text, str) and text.strip():
+                    return text.strip()
+        except Exception as e:
+            logger.warning(f"Error reading listing description: {e}")
+        return ""
 
     _WBS_REQUIRED_RE = re.compile(r"wbs\s+erforderlich\s*:?\s*(?:</span>)?\s*(ja|nein)\b", re.IGNORECASE)
 

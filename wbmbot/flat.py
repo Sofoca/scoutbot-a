@@ -59,6 +59,8 @@ class Flat:
         # Detail page "WBS erforderlich: Ja/Nein" is authoritative; never downgrade a WBS signal.
         if detail_attrs.get("wbs_required") is not None:
             self.wbs = self.wbs or bool(detail_attrs["wbs_required"])
+        if self._description_mentions_wbs(detail_attrs.get("description")):
+            self.wbs = True
         # can be extended to retrieve more attributes from details page
 
     def _compute_hash(self):
@@ -75,6 +77,18 @@ class Flat:
         # Any "WBS" in the title marks the flat as WBS-only, however it is written
         # ("WBS140", "WBS_160", "mitWBS", "Wohnberechtigung"). Not used for the hash.
         return bool(re.search(r"(?i)wbs|wohnberechtigung", text or ""))
+
+    _NO_WBS_RE = re.compile(
+        r"(?i)\b(?:kein(?:en|e)?|ohne)\s+(?:wbs|wohnberechtigungsschein)\b"
+        r"|\b(?:wbs|wohnberechtigungsschein)\s+(?:ist\s+)?nicht\s+(?:erforderlich|notwendig|n[öo]tig)"
+    )
+
+    @classmethod
+    def _description_mentions_wbs(cls, text):
+        # Any WBS mention in the description counts, except explicit "kein/ohne WBS" phrases.
+        if not isinstance(text, str):
+            return False
+        return cls._title_mentions_wbs(cls._NO_WBS_RE.sub(" ", text))
 
     @staticmethod
     def _parse_currency(value):

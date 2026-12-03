@@ -175,3 +175,29 @@ def test_hash_unchanged_by_title_wbs_detection():
         f"{flat.title}{flat.total_rent}{flat.size}{flat.rooms}{flat.zip_code}False".encode()
     ).hexdigest()
     assert flat.hash == expected
+
+
+@pytest.mark.parametrize("description, expected", [
+    ("Bitte beachten Sie, dass diese Wohnung ausschließlich mit einem gültigen WBS 160-220oder "
+     "entsprechendem Einkommen angemietet werden kann.", True),
+    ("Zur Prüfung Ihrer WBS-Fähigkeit nutzen Sie den Link.", True),
+    ("Anmietung nur mit Wohnberechtigungsschein.", True),
+    ("Kein WBS erforderlich. Helle Wohnung mit Balkon.", False),
+    ("Diese Wohnung ist ohne WBS anmietbar.", False),
+    ("Ein WBS ist nicht erforderlich.", False),
+    ("Kein WBS nötig, aber WBS 140 Inhaber bevorzugt.", True),
+    ("Die Wohnung weist folgende Ausstattung auf: Balkon, Aufzug", False),
+    ("", False),
+    (None, False),
+])
+def test_wbs_detected_from_description(description, expected):
+    flat = Flat({"title": "2-Zimmer-Wohnung in Mitte", "property_attrs": ["Balkon"]})
+    flat.update_details({"wbs_required": False, "description": description})
+    assert flat.wbs is expected
+
+
+def test_wbs_in_description_excluded_for_non_wbs_user(user):
+    flat = Flat(mock_attributes[2])
+    assert flat.matches_criteria(user) is True
+    flat.update_details({"wbs_required": False, "description": "Nur mit gültigem WBS 160-220."})
+    assert flat.matches_criteria(user) is False

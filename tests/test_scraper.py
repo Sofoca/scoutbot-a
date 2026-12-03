@@ -193,3 +193,15 @@ def test_extract_wbs_required_from_page_source(flat_scraper):
         '<li class="openimmo-detail__object-list-item">\n\t\t<span>WBS erforderlich:</span> Ja\n</li>'
     )
     assert flat_scraper._extract_wbs_required() is True
+
+
+def test_extract_description_reads_intro_text_only(flat_scraper, mocker):
+    intro = mocker.Mock(**{"get_attribute.return_value": "\n  Nur mit gültigem WBS 160-220 anmietbar.\n"})
+    flat_scraper.driver.find_elements.return_value = [intro]
+    assert flat_scraper._extract_description() == "Nur mit gültigem WBS 160-220 anmietbar."
+    flat_scraper.driver.find_elements.assert_called_with(mocker.ANY, ".openimmo-detail__intro-text")
+
+
+def test_extract_description_missing(flat_scraper):
+    flat_scraper.driver.find_elements.return_value = []
+    assert flat_scraper._extract_description() == ""
