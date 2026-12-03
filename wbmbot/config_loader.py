@@ -26,4 +26,24 @@ class ConfigLoader:
         if not isinstance(config, dict):
             raise ValueError("USER_CONFIG must be a YAML mapping/dictionary")
 
+        config.update(self.load_overrides())
         return config
+
+    @staticmethod
+    def load_overrides(var="CONFIG_OVERRIDES"):
+        # Non-secret search filters (e.g. "min_floor: 2") from a repository variable, so a
+        # filter can change without rewriting USER_CONFIG, which GitHub never shows again.
+        raw = os.environ.get(var, "")
+        if not raw.strip():
+            return {}
+        try:
+            overrides = yaml.safe_load(raw)
+        except yaml.YAMLError as error:
+            raise ValueError(f"{var} contains invalid YAML: {error}") from None
+        if not isinstance(overrides, dict):
+            raise ValueError(f"{var} must be a YAML mapping, e.g. 'min_floor: 2'")
+        protected = {"email", "first_name", "last_name", "net_income"}.intersection(overrides)
+        if protected:
+            raise ValueError(f"{var} must not contain personal fields: {', '.join(sorted(protected))}")
+        logger.info("Applying %s: %s", var, ", ".join(sorted(overrides)))
+        return overrides

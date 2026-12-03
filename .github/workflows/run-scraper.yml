@@ -62,6 +62,9 @@ jobs:
           if git cat-file -e origin/log:logs/state.json 2>/dev/null; then
             git show origin/log:logs/state.json > logs/state.json
           fi
+          if git cat-file -e origin/log:logs/stats.json 2>/dev/null; then
+            git show origin/log:logs/stats.json > logs/stats.json
+          fi
 
       # No id: a transient download outage (e.g. HTTP 504) must not count as a failed
       # stage. The "uv" step below verifies uv or installs it from PyPI.
@@ -161,6 +164,8 @@ jobs:
         env:
           CHROME_BINARY: ${{ steps.chrome.outputs.chrome-path }}
           USER_CONFIG: ${{ secrets.USER_CONFIG }}
+          # Optional non-secret filter overrides (repository variable), e.g. "min_floor: 2".
+          CONFIG_OVERRIDES: ${{ vars.CONFIG_OVERRIDES }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -184,6 +189,7 @@ jobs:
           mkdir -p "$log_worktree/logs"
           cp logs/flats.log "$log_worktree/logs/flats.log"
           if [ -f logs/state.json ]; then cp logs/state.json "$log_worktree/logs/state.json"; fi
+          if [ -f logs/stats.json ]; then cp logs/stats.json "$log_worktree/logs/stats.json"; fi
           git -C "$log_worktree" add logs/
           if git -C "$log_worktree" diff --cached --quiet; then exit 0; fi
           git -C "$log_worktree" commit -m "chore(log): preserve applications and incident state"

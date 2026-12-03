@@ -44,6 +44,26 @@ WBM generally aims for a 1:1 room/tenant ratio, so please set a realistic minimu
 
 Although the workflow is scheduled to run every 5 minutes, GitHub Actions may experience server-side delays, so the actual interval is closer to 15 minutes.
 
+## Optional filters, overrides and weekly summary
+
+Besides the fields in the sample `config.yaml`, these optional fields are supported:
+
+- `max_rooms`: skip flats with more rooms.
+- `min_floor` / `max_floor`: floor limits read from the listing's "Etage" (EG = 0, UG/Souterrain = -1). Dachgeschoss (DG) is the top floor: it passes any `min_floor` but fails a `max_floor`. Flats whose floor cannot be read are not skipped. WBM does not publish the number of floors in a building, so a limit relative to the top floor is not possible.
+- `nickname`: name used in Telegram messages. WBM applications always use `first_name`/`last_name`.
+
+GitHub never shows a secret again, so filters can also be set without rewriting `USER_CONFIG`: add a repository **variable** (not a secret) named `CONFIG_OVERRIDES` under _Settings_ -> _Secrets and variables_ -> _Actions_ -> _Variables_, containing YAML such as:
+
+```yaml
+nickname: Max
+min_rooms: 3
+min_floor: 2
+```
+
+Its values replace the same fields from `USER_CONFIG`. Personal fields (`email`, names, `net_income`) are refused there because variables are not encrypted.
+
+Every run prints why each listing was skipped (e.g. `Skip: below minimum floor | 3-Zimmer-Wohnung in Mitte`). Only rule names are printed, never your limits, because Actions logs of public repositories are public. Per-flat outcomes are kept in `logs/stats.json` on the `log` branch (hashes and reason names only), and the `Weekly Telegram Summary` workflow sends every Monday: number of runs, flats checked, applications sent, the skip reasons and a warning when no run has happened for six hours.
+
 ## Failure handling and privacy
 
 Temporary query failures are retried and remain quiet. Three consecutive failed runs trigger a Telegram alert; successful queries reset that counter. Application failures trigger an alert immediately after safe preparation retries. An unchanged incident is reported once until it recovers or changes. A workflow can therefore be green after an actionable failure was delivered to Telegram. If Telegram delivery also fails, the workflow fails so GitHub can send its fallback email, provided Actions email notifications are enabled for your account.
@@ -60,7 +80,9 @@ Public repositories expose their code, log branches, and downloadable Actions ar
 
 GitHub's scheduled Actions are known to be delayed, sometimes by 10–30 minutes or more. A more reliable alternative is to trigger the workflow externally using a [Cloudflare Worker](https://workers.cloudflare.com/), which is free for up to 100,000 requests/day and has a cron scheduler that fires on time. The worker sends a `workflow_dispatch` event to the GitHub Actions API, which triggers the scraper immediately.
 
-**Setup:**
+The ready-made script with alerts is in `worker/worker.js`, with one `worker/wrangler.<x>.toml` per person. It sends a Telegram alert to an operator chat (secrets `OPS_TELEGRAM_TOKEN` and `OPS_TELEGRAM_CHAT_ID`) when GitHub rejects the trigger, e.g. because the token expired, and 14 days before the token expires. The optional `ALERTS` KV namespace limits repeats to one alert every 6 hours. Deploy with `npx wrangler deploy -c worker/wrangler.<x>.toml`; secrets set earlier are kept.
+
+**Manual setup:**
 
 1. Create a free Cloudflare account and a new Worker at [dash.cloudflare.com](https://dash.cloudflare.com).
 2. Paste the following worker script:

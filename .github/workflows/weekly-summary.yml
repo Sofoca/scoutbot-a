@@ -1,0 +1,37 @@
+name: Weekly Telegram Summary
+
+on:
+  schedule:
+    # Mondays 07:00 UTC; a delayed scheduled start does not matter here.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  summary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch statistics from the log branch
+        run: |
+          mkdir -p logs
+          for i in 1 2 3; do git fetch origin log && break; sleep 5; done
+          if git cat-file -e origin/log:logs/stats.json 2>/dev/null; then
+            git show origin/log:logs/stats.json > logs/stats.json
+          fi
+
+      - uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Send summary
+        env:
+          USER_CONFIG: ${{ secrets.USER_CONFIG }}
+          CONFIG_OVERRIDES: ${{ vars.CONFIG_OVERRIDES }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --python 3.12 main.py --weekly-summary

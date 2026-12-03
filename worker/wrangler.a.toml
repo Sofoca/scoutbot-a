@@ -1,0 +1,16 @@
+# Deploy: npx wrangler deploy -c worker/wrangler.a.toml
+# Secrets (once): GITHUB_PAT, OPS_TELEGRAM_TOKEN, OPS_TELEGRAM_CHAT_ID
+name = "scoutbot-trigger-a"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+REPO = "Sofoca/scoutbot-a"
+
+[[kv_namespaces]]
+binding = "ALERTS"
+id = "a6dadce849274bf397a4b34aeb7e2b5c"
+
+[triggers]
+crons = ["1/3 * * * *"]

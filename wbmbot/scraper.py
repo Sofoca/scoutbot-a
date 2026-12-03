@@ -206,7 +206,22 @@ class FlatScraper:
             "base_rent": base_rent,
             "wbs_required": self._extract_wbs_required(),
             "description": self._extract_description(),
+            "floor": self._extract_floor(),
         }
+
+    _FLOOR_RE = re.compile(r"\betage\s*:?\s*(?:</span>)?\s*([^<\n]+)", re.IGNORECASE)
+
+    def _extract_floor(self):
+        # Detail page "Objektdetails" list: <li><span>Etage:</span> 2|EG|DG</li>
+        try:
+            for item in self.driver.find_elements(By.CSS_SELECTOR, ".openimmo-detail__object-list-item"):
+                text = item.get_attribute("textContent")
+                match = self._FLOOR_RE.search(text) if isinstance(text, str) else None
+                if match and match.group(1).strip():
+                    return match.group(1).strip()
+        except Exception as e:
+            logger.warning(f"Error reading floor: {e}")
+        return ""
 
     def _extract_description(self):
         # Free-text intro ("Wohnungsdetails"). WBM often states the WBS requirement only here,

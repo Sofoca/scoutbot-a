@@ -15,28 +15,66 @@ class Flat:
         self._card_wbs = any(self._mentions_wbs(attr) for attr in self.property_attrs)
         self.wbs = self._card_wbs or self._title_mentions_wbs(self.title)
         self.available = attributes.get("available", True)
+        self.floor = self.parse_floor(attributes.get("floor"))
+        self.floor_label = str(attributes.get("floor") or "").strip()
         # Compute hash for deduplication
         self.hash = self._compute_hash()
 
-    def matches_criteria(self, user):
+    # Skip reasons, as shown in run logs and the weekly summary. They name the rule, never
+    # the user's own limits, because Actions logs of public repositories are public.
+    REASONS = {
+        "rent": "total rent above maximum",
+        "rooms_min": "fewer rooms than minimum",
+        "rooms_max": "more rooms than maximum",
+        "size": "smaller than minimum size",
+        "wbs": "WBS requirement does not match",
+        "keywords": "missing required features",
+        "location": "outside the zip-code areas",
+        "floor_min": "below minimum floor",
+        "floor_max": "above maximum floor",
+        "income_ratio": "base rent outside WBM's income ratio",
+        "unavailable": "no longer available",
+        "already_applied": "already applied",
+    }
+
+    def mismatch_reason(self, user):
+        """First search criterion this flat fails, or None. Floor is only known after update_details."""
         if self.total_rent > user.max_rent:
-            return False
+            return "rent"
         if self.rooms < user.min_rooms:
-            return False
+            return "rooms_min"
         if user.max_rooms is not None and self.rooms > user.max_rooms:
-            return False
+            return "rooms_max"
         if self.size < user.min_sqm:
-            return False
+            return "size"
         if user.wbs != self.wbs:
-            return False
+            return "wbs"
         if user.kw_filter and not all(
                 keyword in " ".join(self.property_attrs).lower() for keyword in user.kw_filter):
-            return False
+            return "keywords"
         if user.loc_filter and not any(
                 self.zip_code.startswith(prefix.strip()) for prefix in user.loc_filter if prefix.strip()):
-            return False
+            return "location"
+        return self._floor_reason(user)
 
-        return True
+    def matches_criteria(self, user):
+        return self.mismatch_reason(user) is None
+
+    def _floor_reason(self, user):
+        # Unknown floor (no detail page yet, or unreadable) never excludes a flat.
+        if self.floor is None:
+            return None
+        min_floor = getattr(user, "min_floor", None)
+        max_floor = getattr(user, "max_floor", None)
+        if self.floor == self.TOP_FLOOR:
+            # Dachgeschoss is the building's top floor: it satisfies any minimum but
+            # its number is unknown, so it fails an explicit maximum.
+            return "floor_max" if max_floor is not None else None
+        if min_floor is not None and self.floor < min_floor:
+            return "floor_min"
+        if max_floor is not None and self.floor > max_floor:
+            return "floor_max"
+        return None
 
     def within_range(self, user):
         # base_rent may be None when detail scrape/parse fails
@@ -45,6 +83,25 @@ class Flat:
         if not (0.15 * user.net_income <= self.base_rent <= 0.30 * user.net_income):
             return False
         return True
+
+    TOP_FLOOR = float("inf")
+
+    @classmethod
+    def parse_floor(cls, value):
+        """WBM 'Etage' value -> floor number: EG=0, UG/Souterrain=-1, DG=TOP_FLOOR, '3'/'3. OG'=3."""
+        if value is None:
+            return None
+        text = str(value).strip().lower()
+        if not text:
+            return None
+        if re.search(r"\bdg\b|dachgeschoss|penthouse", text):
+            return cls.TOP_FLOOR
+        if re.search(r"\b(?:eg|hp)\b|erdgeschoss|hochparterre|parterre", text):
+            return 0.0
+        if re.search(r"\b(?:ug|sout\.?)\b|souterrain|untergeschoss|keller", text):
+            return -1.0
+        match = re.search(r"-?\d+", text)
+        return float(match.group()) if match else None
 
     def update_details(self, detail_attrs: dict):
         # Update or add attributes only available from detail page
@@ -61,6 +118,9 @@ class Flat:
             self.wbs = self.wbs or bool(detail_attrs["wbs_required"])
         if self._description_mentions_wbs(detail_attrs.get("description")):
             self.wbs = True
+        if detail_attrs.get("floor"):
+            self.floor = self.parse_floor(detail_attrs["floor"])
+            self.floor_label = str(detail_attrs["floor"]).strip()
         # can be extended to retrieve more attributes from details page
 
     def _compute_hash(self):

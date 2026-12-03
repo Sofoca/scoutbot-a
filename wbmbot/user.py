@@ -30,6 +30,10 @@ class User:
         self.max_rooms = self._parse_float(attributes.get("max_rooms"))
         self.min_sqm = self._parse_float(attributes.get("min_sqm", 0.0))
         self.net_income = self._parse_float(attributes["net_income"])
+        self.min_floor = self._parse_float(attributes.get("min_floor"))
+        self.max_floor = self._parse_float(attributes.get("max_floor"))
+        # Name used in Telegram messages; WBM applications always use first_name.
+        self.nickname = str(attributes.get("nickname") or "").strip() or self.first_name
 
         self._validate()
 
@@ -46,6 +50,10 @@ class User:
             raise ValueError("net_income must be a positive number")
         if self.max_rooms is not None and self.max_rooms <= 0:
             raise ValueError("max_rooms must be a positive number when provided")
+        for name in ("min_floor", "max_floor"):
+            raw = getattr(self, name)
+            if raw is not None and raw < -1:
+                raise ValueError(f"{name} must be -1 (basement), 0 (ground floor) or higher")
 
     @staticmethod
     def _parse_wbs(value):

@@ -1,4 +1,5 @@
 import logging
+import sys
 from pathlib import Path
 
 def setup_loggers():
@@ -20,6 +21,11 @@ def setup_loggers():
     app_logger = logging.getLogger("app")
     app_logger.setLevel(logging.INFO)
     app_logger.addHandler(app_handler)
+    # Also print to the Actions run output, so skip reasons are visible without artifacts.
+    # app.log lines must therefore stay free of applicant details and search limits.
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    app_logger.addHandler(console_handler)
     app_logger.propagate = False  # prevent propagation to root
 
     # Set up the 'flats' logger

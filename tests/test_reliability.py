@@ -112,7 +112,7 @@ def test_transient_queries_alert_only_after_three_runs(tmp_path, monkeypatch, mo
     assert "3 consecutive" in telegram.call_args.args[0]
     assert RunState().data["query_failures"] == 4
     main.main.side_effect = None
-    main.main.side_effect = lambda state: state.query_succeeded()
+    main.main.side_effect = lambda state, stats=None: state.query_succeeded()
     main.run()
     assert RunState().data["query_failures"] == 0
     assert "query" not in RunState().data["incidents"]
@@ -157,12 +157,12 @@ def test_malformed_state_is_not_silently_discarded(tmp_path):
 
 def test_application_failure_alerts_immediately_and_other_flats_continue(state, tmp_path, monkeypatch, mocker):
     monkeypatch.chdir(tmp_path)
-    mocker.patch.object(main, "User", return_value=SimpleNamespace(first_name="Test"))
+    mocker.patch.object(main, "User", return_value=SimpleNamespace(first_name="Test", nickname="Test"))
     mocker.patch.object(main, "ConfigLoader")
     mocker.patch.object(main.webdriver, "Chrome")
     flats = [Mock(hash=f"hash-{i}", title=f"Flat {i}", detail_link=f"https://www.wbm.de/flat-{i}",
                   base_rent=800, zip_code="10115", size=60, rooms=2, total_rent=1000, wbs=False,
-                  property_attrs=[]) for i in range(2)]
+                  property_attrs=[], floor_label="", mismatch_reason=Mock(return_value=None)) for i in range(2)]
     scraper = mocker.patch.object(main, "FlatScraper").return_value
     scraper.get_flats.return_value = flats
     manager = mocker.patch.object(main, "ApplicationManager").return_value
@@ -179,16 +179,18 @@ def test_application_failure_alerts_immediately_and_other_flats_continue(state, 
 
 def test_unavailable_flat_skipped_without_incident_or_alert(state, tmp_path, monkeypatch, mocker):
     monkeypatch.chdir(tmp_path)
-    mocker.patch.object(main, "User", return_value=SimpleNamespace(first_name="Test", net_income=3000, max_rent=1500, min_rooms=1, max_rooms=None, min_sqm=30, wbs=False, kw_filter=[], loc_filter=[]))
+    mocker.patch.object(main, "User", return_value=SimpleNamespace(first_name="Test", nickname="Test", net_income=3000, max_rent=1500, min_rooms=1, max_rooms=None, min_sqm=30, wbs=False, kw_filter=[], loc_filter=[]))
     mocker.patch.object(main, "ConfigLoader")
     mocker.patch.object(main.webdriver, "Chrome")
     flats = [
         Mock(hash="unavailable-hash", title="Expired Flat", detail_link="https://www.wbm.de/expired",
              base_rent=None, zip_code="10115", size=60, rooms=2, total_rent=1000, wbs=False,
-             property_attrs=[], available=True, matches_criteria=Mock(return_value=True)),
+             property_attrs=[], available=True, matches_criteria=Mock(return_value=True),
+             mismatch_reason=Mock(return_value=None), floor_label=""),
         Mock(hash="available-hash", title="Available Flat", detail_link="https://www.wbm.de/available",
              base_rent=700, zip_code="10115", size=60, rooms=2, total_rent=1000, wbs=False,
              property_attrs=[], available=True, matches_criteria=Mock(return_value=True),
+             mismatch_reason=Mock(return_value=None), floor_label="2",
              within_range=Mock(return_value=True)),
     ]
     flats[0].update_details = lambda d: setattr(flats[0], "available", d.get("available", True))
