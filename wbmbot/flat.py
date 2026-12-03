@@ -13,7 +13,7 @@ class Flat:
         self.property_attrs = [attr.lower() for attr in attributes.get("property_attrs", [])]
         # WBM sometimes puts WBS only in the title (e.g. "mit WBS 140"), not the feature list.
         self._card_wbs = any(self._mentions_wbs(attr) for attr in self.property_attrs)
-        self.wbs = self._card_wbs or self._mentions_wbs(self.title)
+        self.wbs = self._card_wbs or self._title_mentions_wbs(self.title)
         self.available = attributes.get("available", True)
         # Compute hash for deduplication
         self.hash = self._compute_hash()
@@ -69,6 +69,12 @@ class Flat:
     @staticmethod
     def _mentions_wbs(text):
         return bool(re.search(r"(?i)\bwbs\b|wohnberechtigungsschein", text or ""))
+
+    @staticmethod
+    def _title_mentions_wbs(text):
+        # Any "WBS" in the title marks the flat as WBS-only, however it is written
+        # ("WBS140", "WBS_160", "mitWBS", "Wohnberechtigung"). Not used for the hash.
+        return bool(re.search(r"(?i)wbs|wohnberechtigung", text or ""))
 
     @staticmethod
     def _parse_currency(value):

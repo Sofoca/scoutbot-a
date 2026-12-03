@@ -134,6 +134,12 @@ WBS_TITLE_FLAT = {
     ("3-Zimmer-Wohnung mit WBS 140", ["Balkon"], True),
     ("WBS 160/180/220: Erstbezug 3-Zimmer-Wohnung", [], True),
     ("Wohnung nur mit Wohnberechtigungsschein", [], True),
+    ("3-Zimmer-Wohnung mit WBS140", [], True),
+    ("3-Zimmer-Wohnung WBS_160", [], True),
+    ("Neubau mitWBS in Mitte", [], True),
+    ("WBS-pflichtige 2-Zimmer-Wohnung", [], True),
+    ("2-Zimmer-Wohnung (wbs erforderlich)", [], True),
+    ("Wohnung mit Wohnberechtigung", [], True),
     ("2-Zimmer-Wohnung in Friedrichshain", ["Balkon"], False),
 ])
 def test_wbs_detected_from_title_or_features(title, attrs, expected):
