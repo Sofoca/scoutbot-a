@@ -78,6 +78,10 @@ async function checkResponse(env, res) {
 // Random jitter 0-45s so the runs do not always start at the same second.
 async function triggerWithJitter(env) {
   await scheduler.wait(Math.floor(Math.random() * 46) * 1000);
+  await triggerAndCheck(env);
+}
+
+async function triggerAndCheck(env) {
   try {
     await checkResponse(env, await triggerWorkflow(env));
   } catch (error) {
@@ -91,8 +95,9 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(triggerWithJitter(env));
   },
-  async fetch(request, env, ctx) {
-    ctx.waitUntil(triggerWithJitter(env));
-    return new Response(`Triggered! ${env.REPO} runs after a random 0-45s jitter.`);
+  // Manual trigger: no jitter, because work after an HTTP response is cancelled after 30s.
+  async fetch(request, env) {
+    await triggerAndCheck(env);
+    return new Response(`Triggered ${env.REPO}.`);
   },
 };

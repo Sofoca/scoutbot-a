@@ -138,3 +138,18 @@ def test_stats_keep_recent_weeks_only(tmp_path):
         stats.record_flat(f"h{week}", "rent")
         stats.save()
     assert len(Stats(path).data["weeks"]) == 8
+
+
+def test_recent_runs_uses_total_count(monkeypatch, mocker):
+    import main
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    responses = [
+        {"total_count": 3360, "workflow_runs": [{"created_at": "2026-12-06T23:58:00Z"}]},
+        {"total_count": 4, "workflow_runs": []},
+    ]
+    get = mocker.patch.object(main.requests, "get")
+    get.return_value.json.side_effect = responses
+    runs = main.recent_runs()
+    assert runs["total"] == 3360 and runs["failed"] == 4
+    assert runs["last_run"] == datetime(2026, 12, 6, 23, 58, tzinfo=timezone.utc)

@@ -202,29 +202,28 @@ def recent_runs(workflow="run-scraper.yml", days=7):
     if not (repository and token):
         return None
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    total = failed = 0
-    last_run = None
+
+    def query(**params):
+        # total_count is exact; listing stops at 1000 runs, so never count items.
+        response = requests.get(
+            f"https://api.github.com/repos/{repository}/actions/workflows/{workflow}/runs",
+            params={"created": f">={since:%Y-%m-%dT%H:%M:%SZ}", "per_page": 1, **params},
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+            timeout=20,
+        )
+        response.raise_for_status()
+        return response.json()
+
     try:
-        for page in range(1, 51):
-            response = requests.get(
-                f"https://api.github.com/repos/{repository}/actions/workflows/{workflow}/runs",
-                params={"created": f">={since:%Y-%m-%dT%H:%M:%SZ}", "per_page": 100, "page": page},
-                headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
-                timeout=20,
-            )
-            response.raise_for_status()
-            runs = response.json().get("workflow_runs", [])
-            for item in runs:
-                total += 1
-                failed += item.get("conclusion") == "failure"
-                created = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
-                last_run = max(last_run or created, created)
-            if len(runs) < 100:
-                break
-    except (requests.RequestException, ValueError, KeyError):
+        everything = query()
+        failed = query(status="failure")["total_count"]
+        runs = everything.get("workflow_runs") or []
+        last_run = (datetime.fromisoformat(runs[0]["created_at"].replace("Z", "+00:00"))
+                    if runs else None)
+    except (requests.RequestException, ValueError, KeyError, IndexError):
         logger.warning("Could not read workflow runs for the weekly summary")
         return None
-    return {"total": total, "failed": failed, "last_run": last_run}
+    return {"total": everything["total_count"], "failed": failed, "last_run": last_run}
 
 
 def weekly_summary():
